@@ -1,5 +1,7 @@
 # Xense-UMI → LeRobot v3 → Policy
 
+Worum es im Projekt geht: [docs/projekt.md](docs/projekt.md)
+
 Stand: 11.12.2026, getestet mit `lerobot==0.7.1` (Python 3.13, nur CPU).
 
 ## Dateien
