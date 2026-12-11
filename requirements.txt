@@ -1,0 +1,5 @@
+lerobot[dataset,training]==0.7.1
+zarr
+matplotlib
+pandas
+jupyter
