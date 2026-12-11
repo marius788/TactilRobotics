@@ -28,7 +28,12 @@ und wie fest er drückt.
 ### Roboter (zum Ausführen)
 - Ein Roboterarm, auf den **derselbe Greifer** mit derselben Kamera und denselben Sensoren montiert wird.
   Weil der Roboter dann "dasselbe sieht und fühlt" wie bei der Aufnahme, lässt sich die gelernte Policy übertragen.
-- **OFFEN:** Welcher Roboterarm? Wo steht er? Wie wird er angesteuert?
+- Stand Team-Chat: Das UMI wird bisher nur zum Datensammeln genutzt. Zielplattform für Training und Transfer ist
+  wahrscheinlich der **X-Trainer** (noch nicht eingerichtet). Parallel macht das Team Reinforcement Learning auf einem
+  **LeRobot SO-101**-Arm, der direkt im LeRobot-v3-Format aufnimmt.
+- **OFFEN:** Bestätigen, auf welchem Arm die UMI-Policy am Ende laufen soll und wie der Greifer dort montiert wird.
+- Vermutetes Xense-Gerät: **XTAC UMI G1** (noch nicht bestätigt). Laut Hersteller: Fisheye-Kamera 1080p mit 60 Hz,
+  2 Taktilsensoren 640x480 mit 120 Hz, IMU 200 Hz, Greiferöffnung 0 bis 150 mm.
 
 ## Was bringen wir ihm bei?
 
