@@ -4,6 +4,13 @@ Worum es im Projekt geht: [docs/projekt.md](docs/projekt.md)
 
 Stand: 11.12.2026, getestet mit `lerobot==0.7.1` (Python 3.13, nur CPU).
 
+## Ordner
+| Ordner | Inhalt |
+|---|---|
+| `sim/` | MuJoCo-Simulation des Xense-UMI-Greifers mit Tastsinn, Experiment mit vs. ohne Taktil ([sim/README.md](sim/README.md)) |
+| `pitch/` | 15-Minuten-Pitch als PowerPoint und PDF, `build.js` erzeugt die Folien neu |
+| `docs/` | [Projektbeschreibung](docs/projektbeschreibung.md), [Projektidee](docs/projekt.md), [ähnliche Projekte](docs/aehnliche_projekte.md) |
+
 ## Dateien
 | Datei | Wozu |
 |---|---|

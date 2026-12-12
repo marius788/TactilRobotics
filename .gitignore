@@ -18,3 +18,7 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 lerobot-env/
+# Ausnahme: kleines Demo-Video der Simulation (250 KB)
+!sim/media/*.mp4
+# Node
+node_modules/
