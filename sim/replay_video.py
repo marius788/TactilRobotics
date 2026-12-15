@@ -36,7 +36,9 @@ class VideoTrack:
         target = start + k
         if self.path != part:
             self.close()
-            self.video = av.open(io.BytesIO(self.z.read(self.root + part)))
+            self.video = (self.z.open_video(self.root + part)
+                          if hasattr(self.z, "open_video")
+                          else av.open(io.BytesIO(self.z.read(self.root + part))))
             self.stream = self.video.streams.video[0]
             self.stream.thread_count = 2
             self.path = part

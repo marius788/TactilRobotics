@@ -6,9 +6,19 @@ Die beiden Replays zeigen Aufnahmen mit den originalen Xense-Handgreifern. Das s
 
 ## Echte Aufnahmen in MuJoCo abspielen
 
-Unter Windows mit eingerichteter Projektumgebung genügt ein Doppelklick auf [MagicCube.cmd](MagicCube.cmd) oder [Whiteboard.cmd](Whiteboard.cmd).
+Die benötigten Pakete werden einmalig aus dem Projektverzeichnis installiert:
 
-Im linken Feld läuft die 3D-Szene. Rechts zeigt jedes Greiferpaar oben die beiden echten Taktilbilder aus dem LeRobot-ZIP. Die hellen Stellen darunter zeigen, wo sich das Bild gegenüber dem ersten Bild der Episode verändert hat. Die Helligkeit ist keine Kraftmessung. Die Zuordnung links und rechts folgt den Sensornamen im Export.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Falls der Whiteboard-Datensatz [ma2435/xtac-umi-whiteboard](https://huggingface.co/datasets/ma2435/xtac-umi-whiteboard) auf Hugging Face privat ist, vorher einmalig `hf auth login` ausführen.
+
+Unter Windows mit eingerichteter Projektumgebung genügt danach ein Doppelklick auf [Whiteboard.cmd](Whiteboard.cmd) (oder [MagicCube.cmd](MagicCube.cmd), falls ein lokales MagicCube-Archiv unter `Data/` liegt).
+
+Im linken Feld läuft die 3D-Szene. Rechts zeigt jedes Greiferpaar oben die beiden echten Taktilbilder aus dem LeRobot-v3-Datensatz. Die hellen Stellen darunter zeigen, wo sich das Bild gegenüber dem ersten Bild der Episode verändert hat. Die Helligkeit ist keine Kraftmessung. Die Zuordnung links und rechts folgt den Sensornamen im Export.
 
 | Steuerung | Funktion |
 |---|---|
@@ -19,26 +29,29 @@ Im linken Feld läuft die 3D-Szene. Rechts zeigt jedes Greiferpaar oben die beid
 | Linke oder rechte Maustaste ziehen, Mausrad | Drehen, Verschieben, Zoomen |
 | R und Esc | Kamera zurücksetzen bzw. Viewer schließen |
 
-Die folgenden Befehle laufen in PowerShell aus dem **Projektverzeichnis**. Benötigt werden `mujoco`, `glfw`, `numpy`, `pyarrow`, `av` und `opencv-python-headless`.
+Die folgenden Befehle laufen aus dem **Projektverzeichnis** (mit aktivierter Umgebung):
 
 ```powershell
-# Interaktive 3D-Wiedergabe aller Episoden
-.\.venv\Scripts\python.exe sim\replay_xtac.py --task magiccube --viewer
-.\.venv\Scripts\python.exe sim\replay_xtac.py --task board --viewer
+# Interaktive 3D-Wiedergabe: Whiteboard (lädt ma2435/xtac-umi-whiteboard von Hugging Face, falls nichts unter Data/ liegt)
+python sim/replay_xtac.py --task board --viewer
+python sim/replay_xtac.py ma2435/xtac-umi-whiteboard --viewer
+
+# Interaktive 3D-Wiedergabe: MagicCube (benötigt lokales Archiv unter Data/ oder Pfadangabe)
+python sim/replay_xtac.py --task magiccube --viewer
 
 # Viewer als Video oder einzelnes Bild speichern
-.\.venv\Scripts\python.exe sim\replay_xtac.py --task magiccube --episode 8 --capture outputs\mujoco\XTac_MagicCube.mp4
-.\.venv\Scripts\python.exe sim\replay_xtac.py --task board --episode 8 --frame 155 --capture outputs\mujoco\XTac_Whiteboard.png
+python sim/replay_xtac.py --task board --episode 8 --frame 155 --capture outputs/mujoco/XTac_Whiteboard.png
+python sim/replay_xtac.py --task magiccube --episode 8 --capture outputs/mujoco/XTac_MagicCube.mp4
 
 # Optionaler Vergleich mit Kopfkamera und vier kleinen Taktilbildern
-.\.venv\Scripts\python.exe sim\replay_xtac.py --task magiccube --episode 8 --video outputs\mujoco\MagicCube_08.mp4
-.\.venv\Scripts\python.exe sim\replay_xtac.py --task board --episode 8 --video outputs\mujoco\Whiteboard_08.mp4
+python sim/replay_xtac.py --task board --episode 8 --video outputs/mujoco/Whiteboard_08.mp4
+python sim/replay_xtac.py --task magiccube --episode 8 --video outputs/mujoco/MagicCube_08.mp4
 
 # Tests ohne Aufnahmedaten
-.\.venv\Scripts\python.exe -m unittest sim.test_replay_xtac
+python -m unittest sim.test_replay_xtac
 ```
 
-Das Skript sucht unter `Data/` einschließlich der Unterordner nach genau einem `*magiccube*lerobot*.zip` bzw. `*board*lerobot*.zip`. Als erstes Argument ist auch ein direkter ZIP-Pfad möglich. Ohne `--episode` laufen alle Episoden in Reihenfolge ab. Ohne Ausgabeoption prüft das Skript alle Posen in MuJoCo. Mit `--check-tactile` werden zusätzlich alle Sensorbilder dekodiert und je Episode Pause und Rücksprung geprüft.
+Das Skript sucht zunächst unter `Data/` nach einem lokalen LeRobot-v3-ZIP (`*{task}*lerobot*.zip`) oder -Ordner. Für `--task board` lädt es ansonsten automatisch [ma2435/xtac-umi-whiteboard](https://huggingface.co/datasets/ma2435/xtac-umi-whiteboard) in den lokalen Hugging-Face-Cache (nur Metadaten, Posen und benötigte Videos). Als erstes Argument ist auch ein direkter ZIP-Pfad, lokaler Ordner oder eine Hugging-Face-Repo-ID/URL möglich. Ohne `--episode` laufen alle Episoden in Reihenfolge ab. Ohne Ausgabeoption prüft das Skript alle Posen in MuJoCo. Mit `--check-tactile` werden zusätzlich alle Sensorbilder dekodiert und je Episode Pause und Rücksprung geprüft.
 
 ### Was gemessen und was geschätzt ist
 
@@ -69,27 +82,19 @@ Das Skript sucht unter `Data/` einschließlich der Unterordner nach genau einem 
 | `experiment.py` | Vergleich mit vs. ohne Tastsinn (ohne Rendering, schnell) |
 | `results_experiment.json` | Ergebnis: 1.400 Versuche |
 | `render_hero.py`, `render_slides.py`, `render_force_pair.py` | Bilder und Video für Folien |
-| (nicht im Repo) | Der fertige Sim-Datensatz (30 Demos, 4.597 Frames, ca. 28 MB Videos/Parquet) wird mit `make_dataset.py` + Konverter neu erzeugt, ca. 25 min auf 4 CPU-Kernen |
+| (nicht im Repo) | Synthetische Roh-Episoden werden bei Bedarf mit `make_dataset.py` neu erzeugt |
 | `media/` | Demo-Video, Kamera- und Taktilbilder |
 
 ## Benutzen
 
 ```bash
-pip install mujoco imageio imageio-ffmpeg pillow av
+pip install -r ../requirements.txt
 # Linux ohne Bildschirm: Offscreen-Rendering über EGL
 export MUJOCO_GL=egl
 
 python make_dataset.py --out sim_raw --episodes 30 --workers 4
-python ../umi_to_lerobot.py --input sim_raw --format folder --repo-id <user>/xense_umi_sim --out lerobot_sim --fps 30
 python experiment.py --n 200 --seed 9000 --out results.json
-
-# kurzer Trainingstest (CPU)
-lerobot-train --dataset.repo_id=<user>/xense_umi_sim --dataset.root=lerobot_sim --policy.type=act \
-  --policy.device=cpu --policy.push_to_hub=false --policy.pretrained_backbone_weights=null \
-  --steps=20 --batch_size=4 --num_workers=0 --output_dir=act_test
 ```
-
-Getestet am 11.12.2026: Export, Konvertierung (30 Episoden) und 20 ACT-Schritte auf der CPU laufen (Loss 63 → 13).
 
 ## Ergebnis des Experiments
 

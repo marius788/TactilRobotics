@@ -97,7 +97,7 @@ def board_xml(world):
         box(eraser, [-.016, 0, z], [.001, .018, .0015], ".39 .50 .57")
 
 
-def contact_ranges(task):
+def contact_ranges(task, total_episodes=None):
     """Optionale lokale Taktilauswertung aus analyze_tactile.py bzw. check_board.py."""
     folder = "taktil" if task == "magiccube" else "board"
     path = Path(__file__).resolve().parents[1] / "outputs" / folder / "kontakte.csv"
@@ -107,6 +107,9 @@ def contact_ranges(task):
             for row in csv.DictReader(f):
                 group = result.setdefault((int(row["episode_index"]), row["side"]), [])
                 group.append((int(row["start_frame"]), int(row["stop_exclusive_frame"])-1))
+        if total_episodes is not None and result:
+            if max(ep for ep, _ in result) + 1 != total_episodes:
+                return {}
     return result
 
 

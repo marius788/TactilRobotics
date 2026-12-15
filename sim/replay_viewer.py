@@ -113,12 +113,12 @@ def mouse_controls(window, model, camera, scene, playback):
 
 
 def view(model, data, trajectories, episodes, z, root, info, set_camera, forward,
-         capture=None, frame=0):
+         capture=None, frame=0, task=None):
     if not glfw.init():
         raise RuntimeError("GLFW konnte kein Fenster erstellen.")
     with ExitStack() as stack:
         stack.callback(glfw.terminate)
-        title = "Whiteboard" if "board" in root.lower() else "MagicCube"
+        title = "Whiteboard" if (task == "board" or "board" in root.lower()) else "MagicCube"
         width, height = 1440, 860
         recording = capture and capture.suffix.lower() == ".mp4"
         if capture:

@@ -1,5 +1,10 @@
-lerobot[dataset,training]==0.7.1
-zarr
-matplotlib
-pandas
-jupyter
+mujoco
+glfw
+numpy
+pyarrow
+av
+opencv-python-headless
+huggingface_hub
+imageio
+imageio-ffmpeg
+pillow

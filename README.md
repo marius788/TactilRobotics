@@ -1,44 +1,54 @@
-# Xense-UMI → LeRobot v3 → Policy
+# Xense-UMI – MuJoCo-Simulation & Taktil-Datensatz
 
-Worum es im Projekt geht: [docs/projekt.md](docs/projekt.md)
+MuJoCo-Simulation und interaktives 3D-Replay des Xense-XTac-UMI-G1-Handgreifers mit synchronen Taktilbildern sowie Greifexperiment mit vs. ohne Tastsinn.
 
-Stand: 11.12.2026, getestet mit `lerobot==0.7.1` (Python 3.13, nur CPU).
+## Datensatz
 
-## Ordner
-| Ordner | Inhalt |
+Der Whiteboard-Datensatz liegt im LeRobot-v3-Format auf Hugging Face:
+- **[ma2435/xtac-umi-whiteboard](https://huggingface.co/datasets/ma2435/xtac-umi-whiteboard)** (44 Episoden bei 30 Hz, Train `0–33`, Validation `34–43`, 8 synchrone Kameraströme inkl. 4 optischer Taktilsensoren)
+
+## Schnellstart: Simulation abspielen
+
+Getestet mit Python 3.13 und MuJoCo 4.1 (nur CPU).
+
+```powershell
+# 1. Umgebung anlegen und Abhängigkeiten installieren
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# 2. Falls der Hugging-Face-Datensatz privat ist: einmalig anmelden
+hf auth login
+
+# 3. Interaktive 3D-Simulation mit echten Taktilbildern starten
+python sim/replay_xtac.py --task board --viewer
+```
+
+Unter Linux/macOS statt `.\.venv\Scripts\Activate.ps1` einfach `source .venv/bin/activate` verwenden. Unter Windows genügt nach der Installation auch ein Doppelklick auf [sim/Whiteboard.cmd](sim/Whiteboard.cmd).
+
+Beim ersten Start lädt `sim/replay_xtac.py` automatisch Metadaten, Posen und Taktilvideos aus `ma2435/xtac-umi-whiteboard` in den lokalen Hugging-Face-Cache. Alternativ kann ein lokaler LeRobot-v3-Ordner, eine `.zip`-Datei oder direkt eine Repo-ID/URL übergeben werden:
+
+```powershell
+python sim/replay_xtac.py ma2435/xtac-umi-whiteboard --viewer
+```
+
+Alle Steuerungen, Video-Exporte und das separate Greifexperiment mit Kontaktphysik (`sim/experiment.py`, `sim/umi_sim.py`) sind in [sim/README.md](sim/README.md) beschrieben.
+
+## Inhalt
+
+| Pfad | Inhalt |
 |---|---|
-| `sim/` | MuJoCo-Simulation des Xense-UMI-Greifers mit Tastsinn, Experiment mit vs. ohne Taktil ([sim/README.md](sim/README.md)) |
-| `pitch/` | 15-Minuten-Pitch als PowerPoint und PDF, `build.js` erzeugt die Folien neu |
-| `docs/` | [Projektbeschreibung](docs/projektbeschreibung.md), [Projektidee](docs/projekt.md), [ähnliche Projekte](docs/aehnliche_projekte.md) |
+| `sim/` | MuJoCo-Simulation, 3D-Replay (`replay_xtac.py`), Xense-Greifermodelle (`sim/xtac/`) und Greifexperiment ([sim/README.md](sim/README.md)) |
+| `requirements.txt` | Python-Abhängigkeiten für Simulation, Viewer und Hugging-Face-Download |
 
-## Dateien
-| Datei | Wozu |
-|---|---|
-| `lerobot_v3_lernnotebook.ipynb` | Lern-Notebook in 10 Levels, mit Quiz und Challenges |
-| `umi_to_lerobot.py` | Converter: Rohdaten (Ordner oder UMI-Zarr) → LeRobot v3, optional Upload |
+## Datensatz für Training laden (optional)
 
-Installation: `pip install "lerobot[dataset,training]==0.7.1" zarr matplotlib pandas jupyter` plus ffmpeg.
+Für Policy-Training mit LeRobot zusätzlich `pip install "lerobot[dataset,training]"` installieren:
 
-## Pipeline
-1. **Aufnehmen**: Xense UMI zeichnet Kamera-Video, Taktilbilder und Greiferöffnung auf.
-2. **Pose bestimmen**: Die Greiferpose kommt beim UMI meist aus SLAM auf dem Kamera-Video (oder aus Tracking). Das muss vor der Konvertierung passiert sein.
-3. **Synchronisieren**: Alle Ströme auf die Kamera-Zeitstempel bringen (gleiche Frame-Anzahl pro Episode).
-4. **Konvertieren** (`umi_to_lerobot.py`): pro Frame `observation.images.*`, `observation.state` (7D: xyz, Axis-Angle, Greifer), `action` (Zustand von t+1) und `task`-Text.
-5. **Prüfen**: im Notebook laden, Bilder und Kurven anschauen, kaputte Episoden aussortieren.
-6. **Hochladen**: `push_to_hub()` auf Hugging Face (privat).
-7. **Trainieren**: `lerobot-train --policy.type=act|diffusion|smolvla|pi05 ...` auf einer GPU.
-8. **Transfer**: Policy auf dem Roboter mit gleichem Greifer und gleicher Kamera ausführen.
+```python
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-## Offene Annahmen (prüfen, sobald die Daten da sind)
-- Dateinamen und Keys (`camera.mp4`, `lowdim.npz`, `tactile_left.mp4`, Zarr-Keys)
-- FPS (angenommen 30) und ob Taktilsensor und Kamera gleich schnell laufen
-- Rotationsformat (Axis-Angle angenommen) und Koordinatensystem
-- Absolute oder relative Aktionen (`--relative-action`)
-- Echte UMI-Zarrs sind mit JpegXL komprimiert, dann braucht man `imagecodecs`
-- Der Loader liest eine Episode komplett in den RAM. Bei langen Episoden in hoher Auflösung vorher verkleinern.
-
-## Hugging Face
-1. Account anlegen, am besten eine **Organization** fürs Team.
-2. Token mit Write-Rechten erstellen, dann `hf auth login`.
-3. `python umi_to_lerobot.py ... --repo-id <org>/xense_umi_<aufgabe> --push --private`
-4. Ansehen: https://huggingface.co/spaces/lerobot/visualize_dataset
+repo_id = "ma2435/xtac-umi-whiteboard"
+train = LeRobotDataset(repo_id, episodes=list(range(34)), video_backend="pyav")
+val = LeRobotDataset(repo_id, episodes=list(range(34, 44)), video_backend="pyav")
+```

@@ -1,4 +1,4 @@
-"""Zweihändiges MuJoCo-Replay des XTac-UMI-G1-Exports aus dem LeRobot-v3-ZIP.
+"""Zweihändiges MuJoCo-Replay eines XTac-UMI-G1-Datensatzes (LeRobot v3: ZIP, Ordner oder Hugging Face).
 
 Ohne Optionen werden alle Frames in MuJoCo geprüft. --viewer öffnet die
 3D-Ansicht, --video erzeugt einen synchronen Vergleich mit den Messbildern.
@@ -26,6 +26,94 @@ SIDES = ("left", "right")
 # Farben in RGB für die Anzeigen
 COLORS = ((49, 197, 184), (255, 149, 65))
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "Data"
+HF_BOARD_REPO = "ma2435/xtac-umi-whiteboard"
+
+
+class DirSource:
+    """LeRobot-v3-Ordner mit derselben Leseoberfläche wie ZipFile."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def namelist(self):
+        return [p.relative_to(self.path).as_posix()
+                for p in self.path.rglob("*")
+                if p.is_file() and not any(part.startswith(".") for part in p.relative_to(self.path).parts)]
+
+    def read(self, name):
+        return (self.path / name).read_bytes()
+
+    def open_video(self, name):
+        import av
+        return av.open(str(self.path / name))
+
+
+def open_source(path):
+    path = Path(path)
+    return DirSource(path) if path.is_dir() else ZipFile(path)
+
+
+def parse_hf_repo(spec):
+    text = str(spec).strip().rstrip("/")
+    prefix = "https://huggingface.co/datasets/"
+    if text.startswith(prefix):
+        text = text[len(prefix):]
+    parts = [p for p in text.split("/") if p]
+    if len(parts) == 2 and not Path(spec).suffix:
+        return "/".join(parts)
+    return None
+
+
+def download_hf_dataset(repo_id, need_tactile=False, need_head=False):
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:
+        raise RuntimeError("Für Hugging-Face-Datensätze bitte 'pip install huggingface_hub' installieren.") from exc
+    patterns = ["meta/**", "data/**"]
+    if need_tactile or need_head:
+        patterns.extend(f"videos/observation.images.{key}/**" for key in replay_video.PADS)
+    if need_head:
+        patterns.append("videos/observation.images.head_left/**")
+    print(f"Lade Datensatz {repo_id} von Hugging Face ...", flush=True)
+    try:
+        return Path(snapshot_download(repo_id=repo_id, repo_type="dataset", allow_patterns=patterns))
+    except Exception as exc:
+        raise RuntimeError(
+            f"Datensatz {repo_id} konnte nicht von Hugging Face geladen werden ({exc}). "
+            f"Bei privatem Repo zuerst 'hf auth login' ausführen."
+        ) from exc
+
+
+def resolve_source(source, task, need_tactile=False, need_head=False):
+    if source is not None:
+        local = Path(source)
+        if local.exists():
+            return local
+        repo_id = parse_hf_repo(source)
+        if repo_id:
+            return download_hf_dataset(repo_id, need_tactile=need_tactile, need_head=need_head)
+        raise FileNotFoundError(f"Quelle nicht gefunden: {source}")
+    if DEFAULT_DATA.exists():
+        zips = list(DEFAULT_DATA.rglob(f"*{task}*lerobot*.zip"))
+        dirs = [p.parents[1] for p in DEFAULT_DATA.rglob("meta/info.json")
+                if task in p.parents[1].name.lower()]
+        matches = zips + dirs
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise ValueError(f"Mehrere lokale Treffer unter {DEFAULT_DATA} gefunden, bitte Pfad angeben.")
+    if task == "board":
+        return download_hf_dataset(HF_BOARD_REPO, need_tactile=need_tactile, need_head=need_head)
+    raise FileNotFoundError(
+        f"Kein lokales {task}-Dataset unter {DEFAULT_DATA} gefunden. "
+        "Bitte ZIP-Pfad, lokalen Ordner oder Hugging-Face-Dataset angeben."
+    )
 
 
 def read_recording(z):
@@ -170,16 +258,16 @@ def dashboard(scene, images, title, n, k, length, fps, gap):
     return canvas
 
 
-def render_video(path, archive, root, info, episodes, state, model, data, trajectories):
+def render_video(path, archive, root, info, episodes, state, model, data, trajectories, task=None):
     import av
     from contextlib import ExitStack
 
     path.parent.mkdir(parents=True, exist_ok=True)
     fps = info["fps"]
-    title = "XTac UMI   /   " + ("Whiteboard" if "board" in root.lower() else "MagicCube")
+    title = "XTac UMI   /   " + ("Whiteboard" if (task == "board" or "board" in root.lower()) else "MagicCube")
     camera = mujoco.MjvCamera()
     with ExitStack() as stack:
-        z = stack.enter_context(ZipFile(archive))
+        z = stack.enter_context(open_source(archive))
         cameras = [("head_left", 456, 342)]
         cameras += [(key, 110, 64) for key in replay_video.PADS]
         sources = [replay_video.VideoTrack(z, root, info, *c) for c in cameras]
@@ -214,8 +302,9 @@ def render_video(path, archive, root, info, episodes, state, model, data, trajec
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path, nargs="?")
-    parser.add_argument("--task", choices=("magiccube", "board"), help="Szene und Auswahl des LeRobot-ZIPs")
+    parser.add_argument("source", nargs="?",
+                        help="LeRobot-v3-ZIP, lokaler Ordner oder Hugging-Face-Repo (z. B. ma2435/xtac-umi-whiteboard)")
+    parser.add_argument("--task", choices=("magiccube", "board"), help="Szene und Auswahl des Datensatzes")
     parser.add_argument("--episode", type=int, help="Nullbasierte Episodennummer, Standard: alle")
     parser.add_argument("--video", type=Path, help="MP4 mit MuJoCo und synchronen Originalbildern")
     parser.add_argument("--viewer", action="store_true", help="Interaktive 3D-Wiedergabe in Endlosschleife")
@@ -227,13 +316,18 @@ def main():
         parser.error("--video erwartet eine MP4-Datei.")
     if args.capture and args.capture.suffix.lower() not in (".png", ".mp4"):
         parser.error("--capture erwartet eine PNG- oder MP4-Datei.")
-    task = args.task or ("board" if args.archive and "board" in args.archive.stem.lower() else "magiccube")
-    if args.archive is None:
-        files = list(DEFAULT_DATA.rglob(f"*{task}*lerobot*.zip"))
-        if len(files) != 1:
-            parser.error("Bitte genau ein LeRobot-ZIP als Argument angeben.")
-        args.archive = files[0]
-    with ZipFile(args.archive) as z:
+    if args.task:
+        task = args.task
+    elif args.source:
+        task = "board" if "board" in args.source.lower() else "magiccube"
+    else:
+        task = "board"
+    need_tactile = bool(args.viewer or args.capture or args.check_tactile or args.video)
+    try:
+        archive = resolve_source(args.source, task, need_tactile=need_tactile, need_head=bool(args.video))
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        parser.error(str(exc))
+    with open_source(archive) as z:
         root, info, episodes, state = read_recording(z)
     if args.episode is not None:
         if not 0 <= args.episode < len(episodes):
@@ -243,7 +337,7 @@ def main():
     if not 0 <= args.frame < episodes[0]["length"]:
         parser.error("Startbild liegt außerhalb der Episode.")
     model = build_model(task)
-    contacts = replay_objects.contact_ranges(task)
+    contacts = replay_objects.contact_ranges(task, total_episodes=info["total_episodes"])
     motion = replay_objects.board_motion if task == "board" else replay_objects.cube_motion
     data = mujoco.MjData(model)
     trajectories = {}
@@ -266,7 +360,7 @@ def main():
     print(f"MuJoCo {mujoco.__version__} | {len(episodes)} Episoden | {count} Frames | {fps} Hz", flush=True)
     if args.check_tactile:
         from contextlib import closing
-        with ZipFile(args.archive) as z, closing(replay_video.TactileImages(z, root, info)) as images:
+        with open_source(archive) as z, closing(replay_video.TactileImages(z, root, info)) as images:
             for ep in episodes:
                 mid = ep["length"] // 2
                 for k in range(ep["length"]):
@@ -280,15 +374,15 @@ def main():
                 print(f"Taktil geprüft: Episode {ep['episode_index']:02d}", flush=True)
         print(f"{count * 4} Sensorbilder mit passendem Zeitstempel", flush=True)
     if args.video:
-        render_video(args.video, args.archive, root, info, episodes, state, model, data, trajectories)
+        render_video(args.video, archive, root, info, episodes, state, model, data, trajectories, task=task)
     if args.viewer or args.capture:
         if __package__:
             from .replay_viewer import view
         else:
             from replay_viewer import view
-        with ZipFile(args.archive) as z:
+        with open_source(archive) as z:
             view(model, data, trajectories, episodes, z, root, info, set_camera, forward,
-                 args.capture, args.frame)
+                 args.capture, args.frame, task=task)
 
 
 if __name__ == "__main__":

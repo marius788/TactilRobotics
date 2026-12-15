@@ -1,9 +1,13 @@
 """Kinematische Tests ohne Aufnahme, Videocodecs oder Fenster."""
 import hashlib
 import json
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from sim import replay_xtac as replay
 from sim import replay_objects, umi_sim
@@ -115,6 +119,57 @@ class ReplayTest(unittest.TestCase):
         episode = umi_sim.run_episode(0, "tactile", False, render=False)
         self.assertGreater(len(episode["obj_z"]), 0)
         self.assertTrue(np.isfinite(episode["tactile_force"]).all())
+
+    def test_parse_hf_repo(self):
+        self.assertEqual(replay.parse_hf_repo("ma2435/xtac-umi-whiteboard"), "ma2435/xtac-umi-whiteboard")
+        self.assertEqual(
+            replay.parse_hf_repo("https://huggingface.co/datasets/ma2435/xtac-umi-whiteboard/"),
+            "ma2435/xtac-umi-whiteboard",
+        )
+        self.assertIsNone(replay.parse_hf_repo("Data/board.zip"))
+
+    def test_dir_source_read_recording(self):
+        state = sample()
+        names = [f"{s}_tcp.{k}" for s in replay.SIDES for k in ("x", "y", "z", "r1", "r2", "r3", "r4", "r5", "r6")]
+        names += [f"{s}_gripper.pos" for s in replay.SIDES]
+        rows = [
+            np.concatenate([state[k, 0, :9], state[k, 1, :9], [state[k, 0, 9], state[k, 1, 9]]]).tolist()
+            for k in range(len(state))
+        ]
+        info = {
+            "robot_type": "xtac_umi_g1",
+            "tcp_frame_convention": "mirrored-v1",
+            "fps": 30,
+            "total_episodes": 1,
+            "total_frames": len(state),
+            "features": {"observation.state": {"names": names}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "meta" / "episodes" / "chunk-000").mkdir(parents=True)
+            (base / "data" / "chunk-000").mkdir(parents=True)
+            (base / ".git").mkdir()
+            (base / ".git" / "HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+            (base / "meta" / "info.json").write_text(json.dumps(info), encoding="utf-8")
+            pq.write_table(pa.table({
+                "episode_index": [0],
+                "length": [len(state)],
+                "dataset_from_index": [0],
+                "dataset_to_index": [len(state)],
+            }), base / "meta" / "episodes" / "chunk-000" / "file-000.parquet")
+            pq.write_table(pa.table({
+                "episode_index": [0, 0],
+                "frame_index": [0, 1],
+                "index": [0, 1],
+                "timestamp": [0.0, 1 / 30],
+                "observation.state": rows,
+            }), base / "data" / "chunk-000" / "file-000.parquet")
+            with replay.open_source(base) as src:
+                root, loaded_info, episodes, loaded_state = replay.read_recording(src)
+            self.assertEqual(root, "")
+            self.assertEqual(loaded_info["total_episodes"], 1)
+            self.assertEqual(len(episodes), 1)
+            np.testing.assert_allclose(loaded_state, state)
 
 
 if __name__ == "__main__":

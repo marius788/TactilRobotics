@@ -25,7 +25,7 @@ Grenzen (ehrlich)
   - MuJoCo kombiniert Reibwerte mit dem Maximum; das Pad hat daher mu=0,3, damit das Objekt bestimmt.
   - Beide Greifstrategien sind von Hand geschrieben, keine gelernte Policy.
 
-Ausgabe pro Episode im "folder"-Format, das umi_to_lerobot.py liest:
+Ausgabe pro Episode im "folder"-Format:
   episode_000/camera.mp4, tactile_left.mp4, tactile_right.mp4, lowdim.npz, task.txt, meta.json
 lowdim.npz enthaelt zusaetzlich tactile_force (T,6): links [Fn, Ft_x, Ft_y], rechts [Fn, Ft_x, Ft_y] in N.
 
