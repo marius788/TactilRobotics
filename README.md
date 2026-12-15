@@ -1,55 +1,55 @@
-# Xense-UMI – MuJoCo-Simulation & Taktil-Datensatz
+# Xense-UMI – MuJoCo Simulation & Tactile Dataset
 
-MuJoCo-Simulation und interaktives 3D-Replay des Xense-XTac-UMI-G1-Handgreifers mit synchronen Taktilbildern sowie Greifexperiment mit vs. ohne Tastsinn.
+MuJoCo simulation and interactive 3D replay of the Xense XTac-UMI G1 handheld gripper with synchronized optical tactile images, plus a physics-based grasping experiment comparing tactile vs. vision-only control.
 
-![Whiteboard-Replay in MuJoCo mit synchronen Taktilbildern](sim/media/xtac_whiteboard.png)
-*Whiteboard-Aufnahme im 3D-Replay: links die gemessenen Xense-Greifer mit geschätztem Tafelwischer, rechts die vier echten optischen Taktilbilder und ihre Differenz zu Bild 0.*
+![Whiteboard replay in MuJoCo with synchronized tactile images](sim/media/xtac_whiteboard.png)
+*Whiteboard recording in 3D replay: measured Xense grippers with estimated board eraser on the left, synchronized optical tactile images and frame-0 difference maps on the right.*
 
-![MagicCube-Replay in MuJoCo mit synchronen Taktilbildern](sim/media/xtac_magiccube.png)
-*Zweihändiges MagicCube-Replay mit synchroner Taktilanzeige beider Greifer.*
+![MagicCube replay in MuJoCo with synchronized tactile images](sim/media/xtac_magiccube.png)
+*Bimanual MagicCube replay with synchronized tactile display for both grippers.*
 
-## Datensatz
+## Dataset
 
-Der Whiteboard-Datensatz liegt im LeRobot-v3-Format auf Hugging Face:
-- **[ma2435/xtac-umi-whiteboard](https://huggingface.co/datasets/ma2435/xtac-umi-whiteboard)** (44 Episoden bei 30 Hz, Train `0–33`, Validation `34–43`, 8 synchrone Kameraströme inkl. 4 optischer Taktilsensoren)
+The whiteboard dataset is hosted on Hugging Face in LeRobot v3 format:
+- **[ma2435/xtac-umi-whiteboard](https://huggingface.co/datasets/ma2435/xtac-umi-whiteboard)** (44 episodes at 30 Hz, train `0–33`, validation `34–43`, 8 synchronized video streams including 4 optical tactile sensors)
 
-## Schnellstart: Simulation abspielen
+## Quickstart: Run the Simulation
 
-Getestet mit Python 3.13 und MuJoCo 4.1 (nur CPU).
+Tested with Python 3.13 and MuJoCo 4.1 (CPU only).
 
 ```powershell
-# 1. Umgebung anlegen und Abhängigkeiten installieren
+# 1. Create a virtual environment and install dependencies
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# 2. Falls der Hugging-Face-Datensatz privat ist: einmalig anmelden
+# 2. If the Hugging Face dataset is private, log in once
 hf auth login
 
-# 3. Interaktive 3D-Simulation mit echten Taktilbildern starten
+# 3. Launch the interactive 3D replay with synchronized tactile images
 python sim/replay_xtac.py --task board --viewer
 ```
 
-Unter Linux/macOS statt `.\.venv\Scripts\Activate.ps1` einfach `source .venv/bin/activate` verwenden. Unter Windows genügt nach der Installation auch ein Doppelklick auf [sim/Whiteboard.cmd](sim/Whiteboard.cmd).
+On Linux/macOS, use `source .venv/bin/activate` instead of `.\.venv\Scripts\Activate.ps1`. On Windows, after setup you can also double-click [sim/Whiteboard.cmd](sim/Whiteboard.cmd).
 
-Beim ersten Start lädt `sim/replay_xtac.py` automatisch Metadaten, Posen und Taktilvideos aus `ma2435/xtac-umi-whiteboard` in den lokalen Hugging-Face-Cache. Alternativ kann ein lokaler LeRobot-v3-Ordner, eine `.zip`-Datei oder direkt eine Repo-ID/URL übergeben werden:
+On first launch, `sim/replay_xtac.py` automatically downloads metadata, trajectories, and tactile videos from `ma2435/xtac-umi-whiteboard` into the local Hugging Face cache. You can also pass a local LeRobot v3 directory, a `.zip` archive, or a Hugging Face repo ID/URL directly:
 
 ```powershell
 python sim/replay_xtac.py ma2435/xtac-umi-whiteboard --viewer
 ```
 
-Alle Steuerungen, Video-Exporte und das separate Greifexperiment mit Kontaktphysik (`sim/experiment.py`, `sim/umi_sim.py`) sind in [sim/README.md](sim/README.md) beschrieben.
+See [sim/README.md](sim/README.md) for viewer controls, video export options, and the separate contact-physics grasping experiment (`sim/experiment.py`, `sim/umi_sim.py`).
 
-## Inhalt
+## Contents
 
-| Pfad | Inhalt |
+| Path | Description |
 |---|---|
-| `sim/` | MuJoCo-Simulation, 3D-Replay (`replay_xtac.py`), Xense-Greifermodelle (`sim/xtac/`) und Greifexperiment ([sim/README.md](sim/README.md)) |
-| `requirements.txt` | Python-Abhängigkeiten für Simulation, Viewer und Hugging-Face-Download |
+| `sim/` | MuJoCo simulation, 3D replay (`replay_xtac.py`), Xense gripper models (`sim/xtac/`), and grasping experiment ([sim/README.md](sim/README.md)) |
+| `requirements.txt` | Python dependencies for the simulation, viewer, and Hugging Face download |
 
-## Datensatz für Training laden (optional)
+## Loading the Dataset for Training (Optional)
 
-Für Policy-Training mit LeRobot zusätzlich `pip install "lerobot[dataset,training]"` installieren:
+For policy training with LeRobot, additionally install `pip install "lerobot[dataset,training]"`:
 
 ```python
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
