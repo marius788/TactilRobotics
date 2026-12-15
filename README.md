@@ -16,7 +16,6 @@ Stand: 11.12.2026, getestet mit `lerobot==0.7.1` (Python 3.13, nur CPU).
 |---|---|
 | `lerobot_v3_lernnotebook.ipynb` | Lern-Notebook in 10 Levels, mit Quiz und Challenges |
 | `umi_to_lerobot.py` | Converter: Rohdaten (Ordner oder UMI-Zarr) → LeRobot v3, optional Upload |
-| `make_dummy_data.py` | Fake-Episoden (Greifer greift roten Ball, mit Taktilbildern) zum Testen |
 
 Installation: `pip install "lerobot[dataset,training]==0.7.1" zarr matplotlib pandas jupyter` plus ffmpeg.
 
