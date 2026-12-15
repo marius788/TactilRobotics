@@ -36,9 +36,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 
-os.environ.setdefault("MUJOCO_GL", "egl")
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("MUJOCO_GL", "egl")
 import mujoco
 import numpy as np
 
@@ -59,13 +61,21 @@ VISION_SQUEEZE = 0.008     # Vorspannung pro Finger beim Greifen ohne Tastsinn (
 OBJ_COLOR = "0.843 0.149 0.239 1"   # Akzent-Rot D7263D
 
 
-def build_xml(obj: dict) -> str:
+def _object_xml(obj: dict) -> str:
     if obj["type"] == "box":
         g = f'type="box" size="{obj["sx"]} {obj["sy"]} {obj["sz"]}"'
     elif obj["type"] == "cylinder":
         g = f'type="cylinder" size="{obj["r"]} {obj["sz"]}"'
     else:
         g = f'type="sphere" size="{obj["r"]}"'
+    return f"""
+    <body name="object" pos="{obj['x']} {obj['y']} {obj['z0']}" euler="0 0 {obj['yaw']}">
+      <freejoint name="object_free"/>
+      <geom name="object" {g} material="obj" mass="{obj['mass']}" friction="{obj['mu']} 0.01 0.001" condim="4"/>
+    </body>"""
+
+
+def build_xml(obj: dict | None) -> str:
     pad_geom = (f'type="box" size="{PAD_HALF[0]} 0.003 {PAD_HALF[1]}" material="gel" group="3" '
                 f'solref="0.004 1" solimp="0.9 0.97 0.002" friction="{PAD_MU} 0.01 0.001" condim="4"')
     return f"""
@@ -125,10 +135,7 @@ def build_xml(obj: dict) -> str:
       </body>
     </body>
 
-    <body name="object" pos="{obj['x']} {obj['y']} {obj['z0']}" euler="0 0 {obj['yaw']}">
-      <freejoint name="object_free"/>
-      <geom name="object" {g} material="obj" mass="{obj['mass']}" friction="{obj['mu']} 0.01 0.001" condim="4"/>
-    </body>
+    {_object_xml(obj) if obj is not None else ""}
   </worldbody>
   <equality>
     <weld body1="gripper" body2="target" solref="0.01 1"/>

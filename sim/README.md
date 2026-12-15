@@ -2,9 +2,54 @@
 
 Stand: 11.12.2026, MuJoCo 4.1, lerobot 0.7.1, Python 3.13, nur CPU.
 
-Die Simulation baut den Handgreifer so nah wie möglich an der Xense UMI nach und schreibt Episoden im selben Ordnerformat, das `../umi_to_lerobot.py` liest. Damit läuft die ganze Kette **Simulation → LeRobot v3 → ACT-Training** schon jetzt, ohne echte Daten.
+Die beiden Replays zeigen Aufnahmen mit den originalen Xense-Handgreifern. Das separate Greifexperiment in `umi_sim.py` erzeugt synthetische Trainingsdaten mit einem vereinfachten, dynamischen Modell.
 
-## Was drin ist
+## Echte Aufnahmen in MuJoCo abspielen
+
+Unter Windows mit eingerichteter Projektumgebung genügt ein Doppelklick auf [MagicCube.cmd](MagicCube.cmd) oder [Whiteboard.cmd](Whiteboard.cmd).
+
+Im linken Feld läuft die 3D-Szene. Rechts zeigt jedes Greiferpaar oben die beiden echten Taktilbilder aus dem LeRobot-ZIP. Die hellen Stellen darunter zeigen, wo sich das Bild gegenüber dem ersten Bild der Episode verändert hat. Die Helligkeit ist keine Kraftmessung. Die Zuordnung links und rechts folgt den Sensornamen im Export.
+
+| Steuerung | Funktion |
+|---|---|
+| P oder Leertaste | Pause und Wiedergabe beider Felder |
+| Pfeile links und rechts | Pausieren und ein Bild zurück oder vor |
+| Klick auf die Zeitleiste | Pausieren und das ausgewählte Bild anzeigen |
+| N und B | Nächste und vorherige Episode |
+| Linke oder rechte Maustaste ziehen, Mausrad | Drehen, Verschieben, Zoomen |
+| R und Esc | Kamera zurücksetzen bzw. Viewer schließen |
+
+Die folgenden Befehle laufen in PowerShell aus dem **Projektverzeichnis**. Benötigt werden `mujoco`, `glfw`, `numpy`, `pyarrow`, `av` und `opencv-python-headless`.
+
+```powershell
+# Interaktive 3D-Wiedergabe aller Episoden
+.\.venv\Scripts\python.exe sim\replay_xtac.py --task magiccube --viewer
+.\.venv\Scripts\python.exe sim\replay_xtac.py --task board --viewer
+
+# Viewer als Video oder einzelnes Bild speichern
+.\.venv\Scripts\python.exe sim\replay_xtac.py --task magiccube --episode 8 --capture outputs\mujoco\XTac_MagicCube.mp4
+.\.venv\Scripts\python.exe sim\replay_xtac.py --task board --episode 8 --frame 155 --capture outputs\mujoco\XTac_Whiteboard.png
+
+# Optionaler Vergleich mit Kopfkamera und vier kleinen Taktilbildern
+.\.venv\Scripts\python.exe sim\replay_xtac.py --task magiccube --episode 8 --video outputs\mujoco\MagicCube_08.mp4
+.\.venv\Scripts\python.exe sim\replay_xtac.py --task board --episode 8 --video outputs\mujoco\Whiteboard_08.mp4
+
+# Tests ohne Aufnahmedaten
+.\.venv\Scripts\python.exe -m unittest sim.test_replay_xtac
+```
+
+Das Skript sucht unter `Data/` einschließlich der Unterordner nach genau einem `*magiccube*lerobot*.zip` bzw. `*board*lerobot*.zip`. Als erstes Argument ist auch ein direkter ZIP-Pfad möglich. Ohne `--episode` laufen alle Episoden in Reihenfolge ab. Ohne Ausgabeoption prüft das Skript alle Posen in MuJoCo. Mit `--check-tactile` werden zusätzlich alle Sensorbilder dekodiert und je Episode Pause und Rücksprung geprüft.
+
+### Was gemessen und was geschätzt ist
+
+- Die Originale stammen aus [Xense Robotics, XTac-UMI G1](https://github.com/XenseRobotics-AI/xtac-umi-description/tree/832d5f2bf6f20f25f95b9350f4e49e1b99b9639f/ros/taccap_master_description). [Lokale Modelldateien und Lizenzen](xtac/HERKUNFT.md) sind enthalten. ROS und ein Netzwerkzugriff sind zum Start entbehrlich.
+- `xtac_model.py` platziert alle acht Modellkörper pro Hand anhand des aufgezeichneten Werkzeugmittelpunkts (TCP). Die erste Achse von `mirrored-v1` zeigt zur Spitze und wird zur lokalen +Z-Achse des Herstellermodells. Die linke Öffnungsachse wird gespiegelt. Das Modell verwendet die hinterlegte TCP-Lage bei geschlossenen Fingern. Die normierte Öffnung steuert die Finger gegenläufig von 0 bis zum Modellgrenzwinkel von rund 0,505 rad. Die frühere Schätzung über `--max-gap-mm` entfällt.
+- `replay_video.py` nutzt die Dateinummer und den Zeitbereich jeder Episode für alle vier Kameras. Für Bild k werden die Pose und die Videos vom selben 30-Hz-Zeitschritt angezeigt. Beim Springen liest der Decoder ab dem vorigen Schlüsselbild bis zum Zielzeitstempel. Bei langsamer Darstellung kann der Viewer Bilder überspringen. Mit den Pfeiltasten und beim Videoexport ist jedes Bild einzeln verfügbar. Hardwarelatenzen sind aus den Exportzeitstempeln allein nicht bestimmbar.
+- **MagicCube** zeigt einen beispielhaft gefärbten 2×2×2-Würfel mit 52 mm Kantenlänge. Die rechte Hand trägt ihn. Wenn beide Hände greifen, folgt der Mittelpunkt beiden Greifern. Die relative Drehung der linken Finger um die Greifrichtung dreht die linke Hälfte. Nach dem Loslassen rastet sie in Vierteldrehungen ein. Die Farbreihenfolge und der tatsächliche Lösungszustand sind unbekannt.
+- **Whiteboard** zeigt eine Tafel mit Ablage, Wischer und dem Schriftzug „Tactile“. Aus der oberen Wischbahn wird eine senkrechte Ebene je Episode geschätzt. Der Wischer folgt der rechten Hand. Die Schrift verschwindet abschnittsweise, wenn die modellierte Filzfläche die Mitte eines Strichs an der Tafel überstreicht. Beim Neustart erscheint die Schrift wieder. Sichtbare Reste im Modell erlauben keine Aussage zur tatsächlichen Sauberkeit der Tafel.
+- Die Archive enthalten keine Objektposen. `replay_objects.py` schätzt die Griffzeiten anhand der vorhandenen `outputs/taktil/kontakte.csv` bzw. `outputs/board/kontakte.csv` sowie der Greiferhöhe und Öffnung. Ohne Tabellen dienen die Greiferbahnen allein als Anhaltspunkt. Kollisionen sind im Replay deaktiviert und es werden keine Kontaktkräfte berechnet. Für Greifexperimente mit Physik gibt es weiterhin `umi_sim.py`.
+
+## Separates Greifexperiment mit Kontaktphysik
 
 | Teil | Wie simuliert | Echtes Gerät (laut Hersteller) |
 |---|---|---|
