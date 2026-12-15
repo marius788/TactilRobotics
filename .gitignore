@@ -22,5 +22,6 @@ lerobot-env/
 !sim/media/*.mp4
 # Node
 node_modules/
-# Lokale Pitch-Unterlagen
+# Lokale Pitch- und Doku-Unterlagen
 pitch/
+docs/
