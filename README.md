@@ -2,6 +2,12 @@
 
 MuJoCo-Simulation und interaktives 3D-Replay des Xense-XTac-UMI-G1-Handgreifers mit synchronen Taktilbildern sowie Greifexperiment mit vs. ohne Tastsinn.
 
+![Whiteboard-Replay in MuJoCo mit synchronen Taktilbildern](sim/media/xtac_whiteboard.png)
+*Whiteboard-Aufnahme im 3D-Replay: links die gemessenen Xense-Greifer mit geschätztem Tafelwischer, rechts die vier echten optischen Taktilbilder und ihre Differenz zu Bild 0.*
+
+![MagicCube-Replay in MuJoCo mit synchronen Taktilbildern](sim/media/xtac_magiccube.png)
+*Zweihändiges MagicCube-Replay mit synchroner Taktilanzeige beider Greifer.*
+
 ## Datensatz
 
 Der Whiteboard-Datensatz liegt im LeRobot-v3-Format auf Hugging Face:
