@@ -222,7 +222,10 @@ def board_motion(model, block, tcp, contacts, n):
     t = np.arange(len(tcp))
     held = t.clip(a, b)
     p = tcp[:, 1]
-    high = (t >= a) & (t <= b) & (p[:, 2] > p[:, 2].min()+.46)
+    # Die Tafelhöhe schwankt zwischen den Aufnahmen. Als Wischen zählt das obere
+    # Drittel des Anhebens, höchstens ab 0,46 m über der Ablage.
+    height = p[:, 2] - p[:, 2].min()
+    high = (t >= a) & (t <= b) & (height > min(.46, .67*height[a:b+1].max()))
     wiping = p[high]
     if len(wiping) < 5:
         raise ValueError(f"Keine Wischbewegung in Episode {n}")
